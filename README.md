@@ -51,13 +51,7 @@ App available at `http://localhost:5000`.
 
 ## Deploy to Vercel
 
-### 1. Create the secret key
-
-```bash
-vercel secrets add flask-secret-key "your_secret_key_here"
-```
-
-### 2. Deploy
+### 1. Deploy
 
 ```bash
 npm i -g vercel   # install CLI if needed
@@ -71,7 +65,7 @@ vercel --prod     # promote to production
 |---|---|
 | `FLASK_SECRET_KEY` | Secret key used by Flask to sign session cookies (required in production) |
 
-Set it in the Vercel dashboard under **Project → Settings → Environment Variables**, or via the CLI as shown above.
+Set it in the Vercel dashboard under **Project → Settings → Environment Variables**.
 
 ## Notes
 

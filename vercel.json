@@ -10,8 +10,5 @@
       "src": "/(.*)",
       "dest": "app.py"
     }
-  ],
-  "env": {
-    "FLASK_SECRET_KEY": "@flask-secret-key"
-  }
+  ]
 }
