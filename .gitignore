@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# Virtual env
+venv/
+.env
+.venv/
+env/
+
+# Uploads (temp files, never commit)
+uploads/
+
+# Vercel
+.vercel/
+
+# OS
+.DS_Store
+Thumbs.db

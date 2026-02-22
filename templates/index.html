@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF a PDF: agrupado en par lado a lado</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f0f4f8;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 16px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12);
+      padding: 48px 40px;
+      width: 100%;
+      max-width: 520px;
+    }
+
+    .card-header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .card-header .icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+    }
+
+    .card-header h1 {
+      font-size: 1.75rem;
+      color: #1a202c;
+      font-weight: 700;
+    }
+
+    .card-header p {
+      margin-top: 8px;
+      color: #718096;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    /* Flash messages */
+    .alerts { margin-bottom: 24px; }
+
+    .alert {
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .alert-error {
+      background: #fff5f5;
+      border: 1px solid #feb2b2;
+      color: #c53030;
+    }
+
+    .alert-success {
+      background: #f0fff4;
+      border: 1px solid #9ae6b4;
+      color: #276749;
+    }
+
+    /* Drop zone */
+    .drop-zone {
+      border: 2px dashed #cbd5e0;
+      border-radius: 12px;
+      padding: 40px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+      background: #f7fafc;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      border-color: #4299e1;
+      background: #ebf8ff;
+    }
+
+    .drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .drop-zone .dz-icon {
+      font-size: 40px;
+      margin-bottom: 10px;
+      color: #a0aec0;
+      pointer-events: none;
+    }
+
+    .drop-zone .dz-label {
+      color: #4a5568;
+      font-size: 0.95rem;
+      pointer-events: none;
+    }
+
+    .drop-zone .dz-label span {
+      color: #3182ce;
+      font-weight: 600;
+      text-decoration: underline;
+    }
+
+    .drop-zone .dz-hint {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      color: #a0aec0;
+      pointer-events: none;
+    }
+
+    /* File selected state */
+    .file-selected {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      background: #ebf8ff;
+      border: 1px solid #bee3f8;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-top: 16px;
+    }
+
+    .file-selected .file-icon { font-size: 24px; }
+
+    .file-selected .file-info { flex: 1; min-width: 0; }
+
+    .file-selected .file-name {
+      font-weight: 600;
+      color: #2b6cb0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 0.9rem;
+    }
+
+    .file-selected .file-size {
+      font-size: 0.78rem;
+      color: #718096;
+      margin-top: 2px;
+    }
+
+    .file-selected .btn-remove {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #fc8181;
+      font-size: 18px;
+      padding: 4px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .btn-remove:hover { color: #e53e3e; }
+
+    /* Info box */
+    .info-box {
+      margin-top: 20px;
+      background: #fffaf0;
+      border: 1px solid #fbd38d;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 0.82rem;
+      color: #744210;
+      line-height: 1.6;
+    }
+
+    .info-box strong { display: block; margin-bottom: 4px; }
+
+    /* Submit button */
+    .btn-convert {
+      margin-top: 24px;
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #3182ce, #2b6cb0);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-convert:hover:not(:disabled) {
+      opacity: 0.92;
+      transform: translateY(-1px);
+    }
+
+    .btn-convert:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Loading spinner */
+    .spinner {
+      display: none;
+      width: 18px;
+      height: 18px;
+      border: 3px solid rgba(255,255,255,0.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .footer {
+      text-align: center;
+      margin-top: 28px;
+      font-size: 0.78rem;
+      color: #a0aec0;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="card-header">
+      <!-- <div class="icon">📄➡️📄</div> -->
+      <h1>PDF Reorganizador</h1>
+      <p>Convierte tu PDF en un nuevo PDF con cada par de páginas colocadas lado a lado en orientación horizontal.</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="alerts">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form id="uploadForm" action="/convert" method="POST" enctype="multipart/form-data">
+      <div class="drop-zone" id="dropZone">
+        <input type="file" name="file" id="fileInput" accept=".pdf" />
+        <div class="dz-icon">📂</div>
+        <div class="dz-label">Arrastra tu PDF aquí o <span>haz clic para seleccionar</span></div>
+        <div class="dz-hint">Solo archivos .pdf</div>
+      </div>
+
+      <div class="file-selected" id="fileSelected">
+        <span class="file-icon">📄</span>
+        <div class="file-info">
+          <div class="file-name" id="fileName">archivo.pdf</div>
+          <div class="file-size" id="fileSize"></div>
+        </div>
+        <button type="button" class="btn-remove" id="removeFile" title="Quitar archivo">✕</button>
+      </div>
+
+      <div class="info-box">
+        <strong>¿Cómo funciona?</strong>
+        • Las páginas del PDF original se copian <strong>sin rasterizar</strong>, conservando la calidad vectorial.<br>
+        • Se agrupan de <strong>2 en 2</strong> lado a lado en una sola página.<br>
+        • El PDF resultante tiene orientación <strong>horizontal (landscape, 11×8.5")</strong> con márgenes de 0.3".<br>
+        • Si el total de páginas es <strong>impar</strong>, la última ocupa la mitad izquierda sola.<br>
+        • El archivo resultante tendrá un tamaño similar al original.<br>
+        • Se descargará automáticamente al finalizar.
+      </div>
+
+      <button type="submit" class="btn-convert" id="btnConvert" disabled>
+        <span class="spinner" id="spinner"></span>
+        <span id="btnLabel">Convertir PDF</span>
+      </button>
+    </form>
+
+    <div class="footer">PDF Reorganizador &mdash; Flask + PyMuPDF</div>
+  </div>
+
+  <script>
+    const fileInput   = document.getElementById('fileInput');
+    const dropZone    = document.getElementById('dropZone');
+    const fileSelected = document.getElementById('fileSelected');
+    const fileName    = document.getElementById('fileName');
+    const fileSize    = document.getElementById('fileSize');
+    const removeFile  = document.getElementById('removeFile');
+    const btnConvert  = document.getElementById('btnConvert');
+    const uploadForm  = document.getElementById('uploadForm');
+    const spinner     = document.getElementById('spinner');
+    const btnLabel    = document.getElementById('btnLabel');
+
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function showFile(file) {
+      fileName.textContent = file.name;
+      fileSize.textContent = formatSize(file.size);
+      fileSelected.style.display = 'flex';
+      btnConvert.disabled = false;
+    }
+
+    function clearFile() {
+      fileInput.value = '';
+      fileSelected.style.display = 'none';
+      btnConvert.disabled = true;
+    }
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files.length > 0) showFile(fileInput.files[0]);
+      else clearFile();
+    });
+
+    removeFile.addEventListener('click', clearFile);
+
+    // Drag & drop handling
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      const files = e.dataTransfer.files;
+      if (files.length > 0 && files[0].type === 'application/pdf') {
+        const dt = new DataTransfer();
+        dt.items.add(files[0]);
+        fileInput.files = dt.files;
+        showFile(files[0]);
+      }
+    });
+
+    // Show spinner on submit
+    uploadForm.addEventListener('submit', (e) => {
+      if (fileInput.files.length === 0) { e.preventDefault(); return; }
+      btnConvert.disabled = true;
+      spinner.style.display = 'block';
+      btnLabel.textContent = 'Procesando...';
+
+      // Polling: detecta la cookie que Flask coloca al completar la descarga
+      const pollTimer = setInterval(() => {
+        if (document.cookie.split(';').some(c => c.trim().startsWith('fileDownload='))) {
+          // Eliminar la cookie
+          document.cookie = 'fileDownload=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/';
+          clearInterval(pollTimer);
+          // Restaurar botón al estado inicial
+          spinner.style.display = 'none';
+          btnLabel.textContent = 'Convertir PDF';
+          btnConvert.disabled = false;
+        }
+      }, 500);
+    });
+  </script>
+</body>
+</html>
