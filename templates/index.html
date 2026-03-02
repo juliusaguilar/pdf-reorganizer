@@ -343,25 +343,64 @@
       }
     });
 
-    // Show spinner on submit
-    uploadForm.addEventListener('submit', (e) => {
-      if (fileInput.files.length === 0) { e.preventDefault(); return; }
+    // Submit handler: codifica el PDF en Base64 y lo envía como JSON (evita inspección binaria)
+    uploadForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (fileInput.files.length === 0) return;
+
+      const file = fileInput.files[0];
       btnConvert.disabled = true;
       spinner.style.display = 'block';
       btnLabel.textContent = 'Procesando...';
 
-      // Polling: detecta la cookie que Flask coloca al completar la descarga
-      const pollTimer = setInterval(() => {
-        if (document.cookie.split(';').some(c => c.trim().startsWith('fileDownload='))) {
-          // Eliminar la cookie
-          document.cookie = 'fileDownload=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/';
-          clearInterval(pollTimer);
-          // Restaurar botón al estado inicial
-          spinner.style.display = 'none';
-          btnLabel.textContent = 'Convertir PDF';
-          btnConvert.disabled = false;
+      // Limpiar alertas anteriores generadas por JS
+      const existingAlerts = document.querySelector('.alerts.js-alert');
+      if (existingAlerts) existingAlerts.remove();
+
+      try {
+        // 1. Leer el archivo y codificarlo en Base64
+        const base64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload  = () => resolve(reader.result.split(',')[1]);
+          reader.onerror = () => reject(new Error('No se pudo leer el archivo.'));
+          reader.readAsDataURL(file);
+        });
+
+        // 2. Enviar como JSON (el cuerpo es texto ASCII, no bytes binarios)
+        const response = await fetch('/convert', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ file: base64, filename: file.name })
+        });
+
+        if (!response.ok) {
+          const err = await response.json();
+          throw new Error(err.error || 'Error desconocido en el servidor.');
         }
-      }, 500);
+
+        // 3. Convertir la respuesta en Blob y disparar la descarga
+        const blob = await response.blob();
+        const url  = URL.createObjectURL(blob);
+        const a    = document.createElement('a');
+        a.href     = url;
+        a.download = file.name.replace(/\.pdf$/i, '') + '_convertido.pdf';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+
+      } catch (err) {
+        // Mostrar error en la UI sin recargar la página
+        const alertsDiv = document.createElement('div');
+        alertsDiv.className = 'alerts js-alert';
+        alertsDiv.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+        uploadForm.parentNode.insertBefore(alertsDiv, uploadForm);
+
+      } finally {
+        spinner.style.display = 'none';
+        btnLabel.textContent  = 'Convertir PDF';
+        btnConvert.disabled   = false;
+      }
     });
   </script>
 </body>

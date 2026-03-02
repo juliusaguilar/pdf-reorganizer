@@ -1,6 +1,7 @@
 import io
 import os
-from flask import Flask, render_template, request, send_file, flash, redirect, url_for
+import base64
+from flask import Flask, render_template, request, send_file, flash, redirect, url_for, jsonify
 from pdf_reorganizer import create_pdf
 from werkzeug.utils import secure_filename
 
@@ -19,42 +20,35 @@ def index():
 
 @app.route('/convert', methods=['POST'])
 def convert():
-    if 'file' not in request.files:
-        flash('No se seleccionó ningún archivo.', 'error')
-        return redirect(url_for('index'))
+    data = request.get_json(silent=True)
 
-    file = request.files['file']
+    if not data or not data.get('file'):
+        return jsonify({'error': 'No se seleccionó ningún archivo.'}), 400
 
-    if not file.filename:
-        flash('No se seleccionó ningún archivo.', 'error')
-        return redirect(url_for('index'))
+    filename = data.get('filename', 'archivo.pdf')
 
-    if not allowed_file(file.filename):
-        flash('Solo se permiten archivos en formato PDF.', 'error')
-        return redirect(url_for('index'))
+    if not allowed_file(filename):
+        return jsonify({'error': 'Solo se permiten archivos en formato PDF.'}), 400
 
     try:
-        pdf_bytes = file.read()
+        pdf_bytes = base64.b64decode(data['file'])
         result_bytes = create_pdf(pdf_bytes)
 
-        safe_filename = secure_filename(file.filename)
+        safe_filename = secure_filename(filename)
         original_name = os.path.splitext(safe_filename)[0]
         download_name = f"{original_name}_convertido.pdf"
 
         buffer = io.BytesIO(result_bytes)
         buffer.seek(0)
 
-        response = send_file(
+        return send_file(
             buffer,
             as_attachment=True,
             download_name=download_name,
             mimetype='application/pdf'
         )
-        response.set_cookie('fileDownload', 'true', max_age=60, samesite='Lax')
-        return response
     except Exception as e:
-        flash(f'Error al procesar el archivo: {str(e)}', 'error')
-        return redirect(url_for('index'))
+        return jsonify({'error': f'Error al procesar el archivo: {str(e)}'}), 500
 
 
 if __name__ == '__main__':
