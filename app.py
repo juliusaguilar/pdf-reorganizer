@@ -1,14 +1,11 @@
+import io
 import os
-import uuid
-import shutil
-from flask import Flask, render_template, request, send_file, flash, redirect, url_for, after_this_request
+from flask import Flask, render_template, request, send_file, flash, redirect, url_for
 from pdf_reorganizer import create_pdf
+from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('FLASK_SECRET_KEY', '31b2518d62747ac1295bcc5d4c207b061354098b6171a147c605b80654d380e0')
-
-UPLOAD_FOLDER = '/tmp/uploads'
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 
 def allowed_file(filename):
@@ -28,7 +25,7 @@ def convert():
 
     file = request.files['file']
 
-    if file.filename == '':
+    if not file.filename:
         flash('No se seleccionó ningún archivo.', 'error')
         return redirect(url_for('index'))
 
@@ -36,28 +33,19 @@ def convert():
         flash('Solo se permiten archivos en formato PDF.', 'error')
         return redirect(url_for('index'))
 
-    # Directorio de trabajo único por solicitud
-    job_id = str(uuid.uuid4())
-    job_dir = os.path.join(UPLOAD_FOLDER, job_id)
-    os.makedirs(job_dir, exist_ok=True)
-
-    pdf_path = os.path.join(job_dir, 'input.pdf')
-    output_pdf = os.path.join(job_dir, 'output.pdf')
-
     try:
-        file.save(pdf_path)
-        create_pdf(pdf_path, output_pdf=output_pdf)
+        pdf_bytes = file.read()
+        result_bytes = create_pdf(pdf_bytes)
 
-        original_name = os.path.splitext(file.filename)[0]
+        safe_filename = secure_filename(file.filename)
+        original_name = os.path.splitext(safe_filename)[0]
         download_name = f"{original_name}_convertido.pdf"
 
-        @after_this_request
-        def cleanup(response):
-            shutil.rmtree(job_dir, ignore_errors=True)
-            return response
+        buffer = io.BytesIO(result_bytes)
+        buffer.seek(0)
 
         response = send_file(
-            output_pdf,
+            buffer,
             as_attachment=True,
             download_name=download_name,
             mimetype='application/pdf'
@@ -65,7 +53,6 @@ def convert():
         response.set_cookie('fileDownload', 'true', max_age=60, samesite='Lax')
         return response
     except Exception as e:
-        shutil.rmtree(job_dir, ignore_errors=True)
         flash(f'Error al procesar el archivo: {str(e)}', 'error')
         return redirect(url_for('index'))
 

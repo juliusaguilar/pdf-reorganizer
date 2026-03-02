@@ -1,12 +1,15 @@
 import fitz  # PyMuPDF
 
 
-def create_pdf(pdf_path, output_pdf='output.pdf'):
+def create_pdf(pdf_bytes: bytes) -> bytes:
     """
     Genera un PDF landscape (11x8.5 in) agrupando pares de páginas del PDF
     original lado a lado, sin rasterizar: usa show_pdf_page() para copiar
     el contenido vectorial directamente, manteniendo el tamaño de archivo
     cercano al original.
+
+    Recibe los bytes del PDF de entrada y devuelve los bytes del PDF resultante,
+    sin necesidad de escribir nada en el sistema de archivos.
 
     Medidas en puntos (1 in = 72 pt):
       Página   : 792 x 612 pt  (11" x 8.5")
@@ -20,7 +23,7 @@ def create_pdf(pdf_path, output_pdf='output.pdf'):
     SLOT_W = (PAGE_W - 2 * MARGIN) / 2   # 374.4 pt por slot
     SLOT_H = PAGE_H - 2 * MARGIN         # 568.8 pt de alto
 
-    src = fitz.open(pdf_path)
+    src = fitz.open(stream=pdf_bytes, filetype="pdf")
     out_doc = fitz.open()
     n = len(src)
 
@@ -41,11 +44,14 @@ def create_pdf(pdf_path, output_pdf='output.pdf'):
         add_page(n - 1)
 
     # garbage=4: elimina objetos no referenciados; deflate=True: compresión máxima
-    out_doc.save(output_pdf, garbage=4, deflate=True)
+    result = out_doc.tobytes(garbage=4, deflate=True)
     out_doc.close()
     src.close()
-    return output_pdf
+    return result
 
 
 if __name__ == '__main__':
-    create_pdf('input.pdf', 'output.pdf')
+    with open('input.pdf', 'rb') as f:
+        result = create_pdf(f.read())
+    with open('output.pdf', 'wb') as f:
+        f.write(result)
